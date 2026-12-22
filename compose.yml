@@ -52,19 +52,15 @@ services:
     volumes:
       - lam-config:/var/lib/ldap-account-manager/config
     secrets:
-      - source: LAM_PASSWORD
-        uid: "33"
-        gid: "33"
-        mode: 0400
+      - LAM_PASSWORD
     command:
       - /bin/sh
       - -ec
       - |
-        test -s "$$LAM_PASSWORD_FILE" && test -r "$$LAM_PASSWORD_FILE" || { echo "Set LAM_PASSWORD in .env" >&2; exit 1; }
-        # Add eduPerson to the stock user profile only on first use.
+        # Replace enabled modules
         cd /var/lib/ldap-account-manager/config
         if [ ! -f .initialized ]; then
-          sed -i 's/"modules_user": "inetOrgPerson,posixAccount,shadowAccount"/"modules_user": "inetOrgPerson,posixAccount,shadowAccount,eduPerson"/' lam.conf
+          sed -i 's/"modules_user": "inetOrgPerson,posixAccount,shadowAccount"/"modules_user": "inetOrgPerson,eduPerson"/' lam.conf
           touch .initialized
         fi
         exec /usr/local/bin/start.sh
@@ -76,9 +72,9 @@ services:
     build: .
     networks: [default, ldap]
     environment:
-      IDP_HOSTNAME: ${IDP_HOSTNAME:-idp.example.org}
-      IDP_SCOPE: ${IDP_SCOPE:-example.org}
-      IDP_BEHIND_PROXY: ${IDP_BEHIND_PROXY:-false}
+      IDP_HOSTNAME: test-idp.monolithon.net
+      IDP_SCOPE: monolithon.net
+      IDP_BEHIND_PROXY: false
     ports:
       - "127.0.0.1:${IDP_HTTP_PORT:-8080}:8080"
     depends_on:
