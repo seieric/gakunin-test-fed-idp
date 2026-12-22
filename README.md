@@ -62,6 +62,24 @@ docker compose exec idp curl -fsS http://127.0.0.1:8080/idp/status
 
 メタデータの初回取得には外部への HTTPS 通信が必要です。状態表示の `metadata source: GakuNinTest` と `last successful refresh` を確認します。
 
+### Hello World でログインを確認する
+
+ホスト上のブラウザーで [Hello World](http://localhost:8080/idp/profile/admin/hello) を開き、LAM で `ou=users` に作成した一般ユーザーの `uid` とパスワードでログインします。ポートを変更した場合は `IDP_HTTP_PORT` に合わせてください。IdP は Secure Cookie を使うため、HTTP でセッションが維持されない場合は信頼できる HTTPS 経由で開いてください。
+
+[アクセス制御](gakunin/conf/access-control.xml) では、Hello World に限り、IdP で認証済みの全ユーザーが本人の認証情報と属性を確認できます。画面には SP 向けフィルターの適用前の属性が表示されます。テスト環境内で使用し、ほかの管理 URL と同様に外部公開は避けてください。
+
+### ロゴとフッターを差し替える
+
+ログイン画面と Hello World など、IdP 標準のメッセージを参照する画面に共通で反映されます。
+
+1. [gakunin/branding/](gakunin/branding/) のサンプル画像を置き換えます。`logo.svg`、`logo.png`、`logo.jpg` のいずれか **1 ファイル** を置いてください。形式を変更する場合は元のファイルを削除します。
+2. [messages.properties](gakunin/branding/messages.properties) の `idp.logo.alt-text` に代替テキスト、`idp.footer` にフッターの文言を UTF-8 で設定します。画像のパスは自動設定されます。
+3. 次のコマンドで IdP を再ビルドします。既存の `idp-home` はそのまま使用できます。
+
+```sh
+docker compose up -d --build --no-deps --wait idp
+```
+
 ### OpenLDAP の設定
 
 | 項目 | 設定 |
@@ -104,6 +122,7 @@ LDAP のベース DN と IdP の `IDP_SCOPE` は独立しています。eduPerso
 ## ビルドに含めるもの
 
 `Dockerfile` は `gakunin/` を `/opt/gakunin` に配置し、署名検証用証明書の SHA-256 を確認します。
+Hello World の JavaScript 実行に必要な [Nashorn プラグイン](https://shibboleth.atlassian.net/wiki/spaces/IDPPLUGINS/pages/1374027996) 2.0.0 もビルド時に取得し、SHA-256 を検証します。起動時に IdP のプラグイン管理ツールで署名を検証してインストールし、プラグイン導入時とロゴの変更時に WAR を再構築します。
 [学認の属性変換ルール](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401199)は [gakunin/conf/attributes/custom/](gakunin/conf/attributes/custom/) に展開した状態で管理し、ビルド時にはダウンロードしません。
 更新時は [gakunin-rules.tar.gz](https://meatwiki.nii.ac.jp/confluence/download/attachments/12158175/gakunin-rules.tar.gz) の内容と差分を確認し、同ディレクトリのファイルを更新して再ビルドしてください。
 今回取り込んだアーカイブの SHA-256 は `b1c9eb94e49f1d9706a031f6f68f319c5fb7d75028d6975873136f5863c2b38a` です。

@@ -4,5 +4,9 @@
 !gakunin/conf/*.properties
 !gakunin/conf/attributes/custom/*.properties
 !gakunin/idp.properties
+!gakunin/branding/messages.properties
+!gakunin/branding/logo.svg
+!gakunin/branding/logo.png
+!gakunin/branding/logo.jpg
 !gakunin/gakunin-test-signer-2020.cer
 !gakunin/configure.sh

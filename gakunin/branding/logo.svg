@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 302 52" width="302" height="52">
+  <title>MONOLITHON</title>
+  <path fill="#155e75" d="M2 46V6l12 8v32zm32 0V14l12-8v40z"/>
+  <path fill="#0891b2" d="M17 46V16l7 5 7-5v30z"/>
+  <text x="60" y="37" fill="#16344b" font-family="Arial,sans-serif"
+        font-size="30" font-weight="700" letter-spacing="2">MONOLITHON</text>
+</svg>

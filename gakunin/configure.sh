@@ -30,8 +30,37 @@ fi
 mv "$secrets.tmp" "$secrets"
 
 # Merge the image's overrides without duplicating keys on restart.
-awk -F'[[:space:]]*=' 'NR==FNR {managed[$1]=1; next} !($1 in managed)' "$src/idp.properties" conf/idp.properties > conf/idp.properties.tmp
-cat "$src/idp.properties" >> conf/idp.properties.tmp
-mv conf/idp.properties.tmp conf/idp.properties
+merge_properties() {
+    awk -F'[[:space:]]*=' 'FILENAME==ARGV[1] {if (NF>1) managed[$1]=1; next} !($1 in managed)' "$1" "$2" > "$2.tmp"
+    awk '1' "$1" >> "$2.tmp"
+    mv "$2.tmp" "$2"
+}
+merge_properties "$src/idp.properties" conf/idp.properties
 
 bin/module.sh -t idp.intercept.Consent || bin/module.sh -e idp.intercept.Consent
+bin/module.sh -t idp.admin.Hello || bin/module.sh -e idp.admin.Hello
+
+# The IdP serves images from the WAR, including on existing idp-home volumes.
+set -- "$src"/branding/logo.*
+if [ "$#" -ne 1 ] || [ ! -s "$1" ]; then
+    echo "Provide exactly one logo.svg, logo.png or logo.jpg in gakunin/branding" >&2
+    exit 1
+fi
+logo="/images/gakunin-${1##*/}"
+if [ ! -f dist/plugin-webapp/WEB-INF/lib/idp-plugin-nashorn-jdk-impl-2.0.0.jar ]; then
+    touch .rebuild-war
+    bin/plugin.sh --noPrompt --noRebuild --truststore /opt/nashorn/nashorn.keys -i /opt/nashorn/nashorn.tar.gz
+fi
+if ! cmp -s "$1" "edit-webapp$logo"; then
+    touch .rebuild-war
+    rm -f edit-webapp/images/gakunin-logo.svg edit-webapp/images/gakunin-logo.png edit-webapp/images/gakunin-logo.jpg
+    cp "$1" "edit-webapp$logo"
+fi
+if [ -f .rebuild-war ]; then
+    bin/build.sh
+    rm .rebuild-war
+fi
+awk '1' "$src/branding/messages.properties" > messages/branding.tmp
+printf 'idp.logo = %s\n' "$logo" >> messages/branding.tmp
+merge_properties messages/branding.tmp messages/messages.properties
+rm messages/branding.tmp
