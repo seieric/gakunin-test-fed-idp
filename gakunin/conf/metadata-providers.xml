@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<MetadataProvider xmlns="urn:mace:shibboleth:2.0:metadata"
+    xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="urn:mace:shibboleth:2.0:metadata http://shibboleth.net/schema/idp/shibboleth-metadata.xsd"
+    xsi:type="FileBackedHTTPMetadataProvider" id="GakuNinTest"
+    metadataURL="https://metadata.gakunin.nii.ac.jp/gakunin-test-metadata.xml"
+    backingFile="%{idp.home}/metadata/gakunin-test-metadata.xml">
+    <MetadataFilter xsi:type="SignatureValidation" requireSignedRoot="true"
+        certificateFile="/opt/gakunin/gakunin-test-signer-2020.cer"/>
+    <MetadataFilter xsi:type="RequiredValidUntil" maxValidityInterval="P15D"/>
+    <MetadataFilter xsi:type="EntityRole">
+        <RetainedRole>md:SPSSODescriptor</RetainedRole>
+    </MetadataFilter>
+</MetadataProvider>

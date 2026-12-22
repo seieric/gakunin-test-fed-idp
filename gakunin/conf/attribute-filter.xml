@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AttributeFilterPolicyGroup id="GakuNinTest"
+    xmlns="urn:mace:shibboleth:2.0:afp"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="urn:mace:shibboleth:2.0:afp http://shibboleth.net/schema/idp/shibboleth-afp.xsd">
+    <AttributeFilterPolicy id="GakuNinTestSP1">
+        <PolicyRequirementRule xsi:type="Requester"
+            value="https://test-sp1.gakunin.nii.ac.jp/shibboleth-sp"/>
+        <AttributeRule attributeID="eduPersonPrincipalName" permitAny="true"/>
+        <AttributeRule attributeID="eduPersonTargetedID" permitAny="true"/>
+    </AttributeFilterPolicy>
+</AttributeFilterPolicyGroup>

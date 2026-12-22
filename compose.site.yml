@@ -1,0 +1,9 @@
+services:
+  idp:
+    volumes:
+      - type: bind
+        source: ./site
+        target: /run/gakunin
+        read_only: true
+        bind:
+          create_host_path: false

@@ -1,0 +1,14 @@
+services:
+  idp:
+    build: .
+    environment:
+      IDP_HOSTNAME: ${IDP_HOSTNAME:-idp.example.org}
+      IDP_SCOPE: ${IDP_SCOPE:-example.org}
+      IDP_BEHIND_PROXY: ${IDP_BEHIND_PROXY:-false}
+    ports:
+      - "127.0.0.1:${IDP_HTTP_PORT:-8080}:8080"
+    volumes:
+      - idp-home:/opt/shibboleth-idp
+
+volumes:
+  idp-home:

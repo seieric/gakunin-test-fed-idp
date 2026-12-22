@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<AttributeResolver xmlns="urn:mace:shibboleth:2.0:resolver"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:schemaLocation="urn:mace:shibboleth:2.0:resolver http://shibboleth.net/schema/idp/shibboleth-attribute-resolver.xsd">
+    <AttributeDefinition id="eduPersonPrincipalName" xsi:type="Scoped" scope="%{idp.scope}">
+        <InputDataConnector ref="directory" attributeNames="uid"/>
+    </AttributeDefinition>
+    <AttributeDefinition id="eduPersonTargetedID" xsi:type="SAML2NameID"
+        nameIdFormat="urn:oasis:names:tc:SAML:2.0:nameid-format:persistent">
+        <InputDataConnector ref="pairwise" attributeNames="computedID"/>
+    </AttributeDefinition>
+    <DataConnector id="pairwise" xsi:type="ComputedId" generatedAttributeID="computedID"
+        excludeResolutionPhases="c14n/attribute" salt="%{idp.persistentId.salt}"
+        encoding="%{idp.persistentId.encoding}" algorithm="%{idp.persistentId.algorithm:SHA}">
+        <InputDataConnector ref="directory" attributeNames="%{idp.persistentId.sourceAttribute}"/>
+    </DataConnector>
+    <DataConnector id="directory" xsi:type="LDAPDirectory" failFastInitialize="true"
+        ldapURL="%{idp.attribute.resolver.LDAP.ldapURL}"
+        baseDN="%{idp.attribute.resolver.LDAP.baseDN}"
+        principal="%{idp.attribute.resolver.LDAP.bindDN}"
+        principalCredential="%{idp.attribute.resolver.LDAP.bindDNCredential}"
+        useStartTLS="%{idp.attribute.resolver.LDAP.useStartTLS}"
+        trustFile="%{idp.attribute.resolver.LDAP.trustCertificates}"
+        connectTimeout="PT3S" responseTimeout="PT3S"
+        noResultIsError="true" multipleResultsIsError="true"
+        exportAttributes="uid eduPersonAffiliation mail displayName">
+        <FilterTemplate><![CDATA[%{idp.attribute.resolver.LDAP.searchFilter}]]></FilterTemplate>
+        <ConnectionPool minPoolSize="0" maxPoolSize="10" blockWaitTime="PT3S"/>
+    </DataConnector>
+</AttributeResolver>

@@ -1,0 +1,10 @@
+*
+!start-idp.sh
+!gakunin/conf/*.xml
+!gakunin/conf/*.properties
+!gakunin/conf/attributes/custom/*.properties
+!gakunin/idp.properties
+!gakunin/local.properties
+!gakunin/gakunin-test-signer-2020.cer
+!gakunin/configure.sh
+!gakunin/local-resolver.xml
