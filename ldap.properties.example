@@ -1,12 +1,5 @@
-gakunin.ldap.url = ldap://ldap.example.org:389
-gakunin.ldap.startTLS = true
-gakunin.ldap.baseDN = ou=people,dc=example,dc=org
-gakunin.ldap.bindDN = cn=idp-reader,dc=example,dc=org
-gakunin.ldap.password =
-# gakunin.ldap.ca = /run/gakunin/ldap-ca.pem
-
-# Optional: use the registered server certificate and private key for both roles.
-# gakunin.signingKey = /run/gakunin/server.key
-# gakunin.signingCert = /run/gakunin/server.crt
-# gakunin.encryptionKey = /run/gakunin/server.key
-# gakunin.encryptionCert = /run/gakunin/server.crt
+# IdP only. Use the original password, not the OpenLDAP hash.
+idp.authn.LDAP.ldapURL = ldap://openldap:3890
+idp.authn.LDAP.baseDN = ou=users,dc=test-idp,dc=monolithon,dc=net
+idp.authn.LDAP.bindDN = cn=readonly,dc=test-idp,dc=monolithon,dc=net
+idp.authn.LDAP.bindDNCredential =

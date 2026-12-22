@@ -3,7 +3,6 @@ set -eu
 umask 077
 cd "$IDP_HOME"
 src=/opt/gakunin
-site=/run/gakunin
 
 # Keep the installer-generated settings and the pre-migration policies on the volume.
 if [ ! -d .before-gakunin ]; then
@@ -13,25 +12,17 @@ if [ ! -d .before-gakunin ]; then
     mv "$backup" .before-gakunin
 fi
 
-if [ -d "$site" ]; then
-    for field in url baseDN bindDN password; do
-        grep -Eq "^gakunin\.ldap\.$field[[:space:]]*=[[:space:]]*[^[:space:]]" "$site/ldap.properties" ||
-            { echo "Missing LDAP setting: $field" >&2; exit 1; }
-    done
-    ldap_config=$site/ldap.properties
-else
-    echo "No LDAP site configuration. Local startup check only." >&2
-    ldap_config=$src/local.properties
+ldap_config=/run/gakunin/ldap.properties
+if ! grep -Eq '^idp\.authn\.LDAP\.bindDNCredential[[:space:]]*=[[:space:]]*[^[:space:]]' "$ldap_config"; then
+    echo "Set idp.authn.LDAP.bindDNCredential in site/ldap.properties" >&2
+    exit 1
 fi
 ln -sf "$ldap_config" credentials/gakunin.properties
 cp -R "$src/conf/." conf/
-if [ ! -d "$site" ]; then
-    cp "$src/local-resolver.xml" conf/attribute-resolver.xml
-fi
 
 # Preserve the generated sealer passwords and any previously configured salt.
 secrets=credentials/secrets.properties
-sed -E 's/^idp\.authn\.LDAP\.bindDNCredential[[:space:]]*=.*/idp.authn.LDAP.bindDNCredential = %{gakunin.ldap.password}/' "$secrets" > "$secrets.tmp"
+sed -E '/^idp\.(authn|attribute\.resolver)\.LDAP\.bindDNCredential[[:space:]]*=/d' "$secrets" > "$secrets.tmp"
 if ! grep -Eq '^idp\.persistentId\.salt[[:space:]]*=[[:space:]]*[^[:space:]]' "$secrets.tmp"; then
     salt=$(openssl rand -hex 32)
     printf '\nidp.persistentId.salt = %s\n' "$salt" >> "$secrets.tmp"

@@ -20,7 +20,6 @@
         principal="%{idp.attribute.resolver.LDAP.bindDN}"
         principalCredential="%{idp.attribute.resolver.LDAP.bindDNCredential}"
         useStartTLS="%{idp.attribute.resolver.LDAP.useStartTLS}"
-        trustFile="%{idp.attribute.resolver.LDAP.trustCertificates}"
         connectTimeout="PT3S" responseTimeout="PT3S"
         noResultIsError="true" multipleResultsIsError="true"
         exportAttributes="uid eduPersonAffiliation mail displayName">
