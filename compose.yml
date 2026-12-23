@@ -3,9 +3,8 @@ services:
     image: osixia/openldap:2.6.15
     restart: unless-stopped
     environment:
-      OPENLDAP_URLS: "ldap://:3890"
       OPENLDAP_BOOTSTRAP_ORGANIZATION: MONOLITHON
-      OPENLDAP_BOOTSTRAP_SUFFIX: &ldap-suffix dc=test-idp,dc=monolithon,dc=net
+      OPENLDAP_BOOTSTRAP_SUFFIX: dc=test-idp,dc=monolithon,dc=net
       OPENLDAP_BOOTSTRAP_CONFIG_ROOT_PASSWORD_HASHED: ${OPENLDAP_BOOTSTRAP_CONFIG_ROOT_PASSWORD_HASHED:?Set CONFIG_ROOT hash in .env}
       OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED: ${OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED:?Set DATA_ROOT hash in .env}
       OPENLDAP_BOOTSTRAP_DATA_READONLY_PASSWORD_HASHED: ${OPENLDAP_BOOTSTRAP_DATA_READONLY_PASSWORD_HASHED:?Set DATA_READONLY hash in .env}
@@ -42,12 +41,11 @@ services:
     ports:
       - "127.0.0.1:${LAM_HTTP_PORT:-8081}:80"
     environment:
+      LAM_LANG: ja_JP
+      LDAP_SERVER: ldap://openldap:3890
       LDAP_DOMAIN: test-idp.monolithon.net
-      LDAP_BASE_DN: *ldap-suffix
       LDAP_USERS_DN: ou=users,dc=test-idp,dc=monolithon,dc=net
       LDAP_GROUPS_DN: ou=groups,dc=test-idp,dc=monolithon,dc=net
-      LDAP_SERVER: ldap://openldap:3890
-      LAM_LANG: ja_JP
       LAM_PASSWORD_FILE: /run/secrets/LAM_PASSWORD
     volumes:
       - lam-config:/var/lib/ldap-account-manager/config
@@ -64,16 +62,13 @@ services:
           touch .initialized
         fi
         exec /usr/local/bin/start.sh
-    healthcheck:
-      start_period: 30s
-      start_interval: 3s
 
   idp:
     build: .
     networks: [default, ldap]
     environment:
       IDP_HOSTNAME: test-idp.monolithon.net
-      IDP_SCOPE: monolithon.net
+      IDP_SCOPE: test-idp.monolithon.net
       IDP_BEHIND_PROXY: false
     ports:
       - "127.0.0.1:${IDP_HTTP_PORT:-8080}:8080"
@@ -82,12 +77,7 @@ services:
         condition: service_healthy
     volumes:
       - idp-home:/opt/shibboleth-idp
-      - type: bind
-        source: ./site/ldap.properties
-        target: /run/gakunin/ldap.properties
-        read_only: true
-        bind:
-          create_host_path: false
+      - ./site/ldap.properties:/run/gakunin/ldap.properties:ro
 
 secrets:
   LAM_PASSWORD:
