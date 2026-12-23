@@ -10,9 +10,14 @@ for name in "$host" "$scope"; do
 done
 
 # Generate the IdP's Java properties before installing or starting Jetty.
+: "${IDP_LDAP_BIND_PASSWORD_FILE:?Set IDP_LDAP_BIND_PASSWORD_FILE to the LDAP bind password file}"
 awk '
 function property(key, name, value) {
-    value = ENVIRON[name]
+    if (key == "bindDNCredential") {
+        if ((getline value) != 1 || (getline extra) != 0) value = ""
+    } else {
+        value = ENVIRON[name]
+    }
     if (value == "" || value ~ /[\r\n]/) {
         print name " must be set to a non-empty single line" > "/dev/stderr"
         exit 1
@@ -26,9 +31,8 @@ BEGIN {
     property("ldapURL", "IDP_LDAP_URL")
     property("baseDN", "IDP_LDAP_BASE_DN")
     property("bindDN", "IDP_LDAP_BIND_DN")
-    property("bindDNCredential", "IDP_LDAP_BIND_PASSWORD")
-}' > /run/gakunin/ldap.properties
-unset IDP_LDAP_BIND_PASSWORD
+    property("bindDNCredential", "IDP_LDAP_BIND_PASSWORD_FILE")
+}' < "$IDP_LDAP_BIND_PASSWORD_FILE" > /run/gakunin/ldap.properties
 
 identity="5.3.0 $host $scope"
 marker="$IDP_HOME/.installed"

@@ -49,11 +49,11 @@ Compose は次の4項目を IdP に渡します。同梱の OpenLDAP の既定�
 | `IDP_LDAP_URL` | `ldap://openldap:3890` | `idp.authn.LDAP.ldapURL` |
 | `IDP_LDAP_BASE_DN` | `ou=users,dc=test-idp,dc=monolithon,dc=net` | `idp.authn.LDAP.baseDN` |
 | `IDP_LDAP_BIND_DN` | `cn=readonly,dc=test-idp,dc=monolithon,dc=net` | `idp.authn.LDAP.bindDN` |
-| `IDP_LDAP_BIND_PASSWORD` | 必須 | `idp.authn.LDAP.bindDNCredential` |
+| `IDP_LDAP_BIND_PASSWORD_FILE` | `/run/secrets/IDP_LDAP_BIND_PASSWORD` | `idp.authn.LDAP.bindDNCredential` |
 
 `IDP_LDAP_BIND_PASSWORD` には、既定の `cn=readonly` を使う場合、`OPENLDAP_BOOTSTRAP_DATA_READONLY_PASSWORD_HASHED` を作成したときの**元のパスワード**を設定します。4項目はすべて1行で指定します。Java properties 用のバックスラッシュのエスケープは起動処理が行います。
 
-起動のたびに `/run/gakunin/ldap.properties` を tmpfs に作成し、`credentials/gakunin.properties` から参照します。Docker のコンテナ設定を閲覧できる人は環境変数のパスワードも確認できるため、アクセスを制限してください。`.env` の変更は `docker compose up -d --no-deps --force-recreate idp` で反映します。
+Compose は `.env` の `IDP_LDAP_BIND_PASSWORD` を IdP 専用の secret として渡します。コンテナの環境変数 `IDP_LDAP_BIND_PASSWORD_FILE` にはファイルのパスだけを設定します。起動のたびにこのファイルからパスワードを読み取り、`/run/gakunin/ldap.properties` を tmpfs に作成し、`credentials/gakunin.properties` から参照します。`.env` の変更は `docker compose up -d --no-deps --force-recreate idp` で反映します。
 
 ## 起動方法
 
@@ -147,7 +147,7 @@ IdP 本体は起動時に永続ボリュームへインストールされるた�
 
 ## ビルド外の作業
 
-- **秘密情報と永続化**　初回起動時に署名鍵、暗号化鍵、sealer、永続 ID 用の salt を作成します。LDAP 接続情報は起動時に環境変数から生成します。既存の `idp-home` を使う場合、適用前にバックアップしてください。初回適用時には元の conf と secrets.properties を `/opt/shibboleth-idp/.before-gakunin/` に退避します。以後の変更はリポジトリ側で行い再ビルドしてください。`docker compose down -v` は鍵や salt も削除します。
+- **秘密情報と永続化**　初回起動時に署名鍵、暗号化鍵、sealer、永続 ID 用の salt を作成します。LDAP 接続情報は起動時に環境変数と Compose secret から生成します。既存の `idp-home` を使う場合、適用前にバックアップしてください。初回適用時には元の conf と secrets.properties を `/opt/shibboleth-idp/.before-gakunin/` に退避します。以後の変更はリポジトリ側で行い再ビルドしてください。`docker compose down -v` は鍵や salt も削除します。
 - **証明書と登録**　[テストフェデレーションの手順](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401875/IdPv5)に従い、実際の entityID、スコープ、エンドポイント、公開証明書を申請システムに登録します。既定の SAML 証明書は `/opt/shibboleth-idp/credentials/idp-signing.crt` と `idp-encryption.crt` です。秘密鍵は登録しません。
 - **HTTPS とネットワーク**　DNS、時刻同期、外部 HTTPS 終端と証明書チェーンはホスト側で用意します。HTTP はホストのループバックだけに公開します。信頼できるプロキシだけが接続できる構成で `IDP_BEHIND_PROXY=true` を指定します。プロキシでは外部からの転送ヘッダーを破棄し、実際の接続元と公開ホスト名を使って `Forwarded: for=192.0.2.1;proto=https;host="idp.example.org:443"` の形式で再設定してください。Jetty はこの設定で RFC 7239 の Forwarded だけを使用します。`/idp/status`、`/idp/profile/admin/` などの管理用 URL は公開しないでください。SAML 1 用の 8443 バックチャネルは構成していません。
 - **接続試験**　登録反映後、[学認の接続テスト](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401562)でログイン、同意画面、送信属性を確認します。障害時は `docker compose logs idp` とコンテナ内の `/opt/shibboleth-idp/logs/idp-process.log` を確認してください。
