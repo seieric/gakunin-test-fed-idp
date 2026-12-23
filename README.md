@@ -55,6 +55,21 @@ Compose は次の4項目を IdP に渡します。同梱の OpenLDAP の既定�
 
 Compose は `.env` の `IDP_LDAP_BIND_PASSWORD` を IdP 専用の secret として渡します。コンテナの環境変数 `IDP_LDAP_BIND_PASSWORD_FILE` にはファイルのパスだけを設定します。起動のたびにこのファイルからパスワードを読み取り、`/run/gakunin/ldap.properties` を tmpfs に作成し、`credentials/gakunin.properties` から参照します。`.env` の変更は `docker compose up -d --no-deps --force-recreate idp` で反映します。
 
+## 公開方法の切り替え
+
+`compose.yml` は1つです。`.env` の `PUBLISH_MODE` で IdP と LAM の公開方法をまとめて選択します。未指定時は `local` です。[Compose の `!override`](https://docs.docker.com/reference/compose-file/merge/#replace-value) に対応した Docker Compose を使ってください（v5.7.0 で確認）。
+
+| `PUBLISH_MODE` | IdP | LAM | ホストのポート割り当て |
+|---|---|---|---|
+| `local` | `http://127.0.0.1:8080/idp/` | `http://127.0.0.1:8081/lam/` | ループバックのみ。ポートは `IDP_HTTP_PORT` と `LAM_HTTP_PORT` で変更可能 |
+| `proxy` | `https://test-idp.monolithon.net/idp/` → `idp:8080` | `https://test-idp.monolithon.net/lam/` → `lam:80` | なし |
+
+`local` では外部ネットワークは不要です。`proxy` では、事前にリバースプロキシが参加する外部 Docker ネットワーク `proxy` を用意してください。IdP と LAM に `VIRTUAL_HOST`、`VIRTUAL_PATH`、`VIRTUAL_PORT`、`ACME_HOST` が設定されます。プロキシ本体はこの Compose に含まれません。
+
+**プロキシ側の設定**　パスの接頭辞を維持し、LAM の `/lam/` は管理者の接続元だけに制限してください。IdP の `/idp/status` と `/idp/profile/admin/` も外部に公開しないでください。`proxy` では `IDP_BEHIND_PROXY=true` になり、Jetty は RFC 7239 の `Forwarded` を使用します。信頼できるプロキシで外部からの転送ヘッダーを破棄し、実際の接続元と公開ホスト名を使って `Forwarded: for=192.0.2.1;proto=https;host="test-idp.monolithon.net:443"` の形式で再設定してください。`X-Forwarded-*` だけでは反映されません。
+
+切り替えるときは `.env` を変更して下記の起動コマンドを再実行します。`docker compose down` は不要です。サービス名と既存のボリュームは共通です。`templates` プロファイルは設定の継承用なので、起動時に `--profile` を指定する必要はありません。
+
 ## 起動方法
 
 [compose.yml](compose.yml) で IdP、OpenLDAP、[LDAP Account Manager](https://github.com/LDAPAccountManager/docker)（LAM 9.8）を起動します。OpenLDAP のヘルスチェックは匿名で Root DSE の `namingContexts` を確認します。ユーザー情報の匿名検索は不要です。ヘルスチェック成功後、IdP と LAM が起動します。
@@ -69,7 +84,7 @@ docker compose exec idp curl -fsS http://127.0.0.1:8080/idp/status
 
 ### Hello World でログインを確認する
 
-ホスト上のブラウザーで [Hello World](http://localhost:8080/idp/profile/admin/hello) を開き、LAM で `ou=users` に作成した一般ユーザーの `uid` とパスワードでログインします。ポートを変更した場合は `IDP_HTTP_PORT` に合わせてください。IdP は Secure Cookie を使うため、HTTP でセッションが維持されない場合は信頼できる HTTPS 経由で開いてください。
+ローカル公開時はホスト上のブラウザーで [Hello World](http://localhost:8080/idp/profile/admin/hello) を開き、LAM で `ou=users` に作成した一般ユーザーの `uid` とパスワードでログインします。ポートを変更した場合は `IDP_HTTP_PORT` に合わせてください。IdP は Secure Cookie を使うため、HTTP でセッションが維持されない場合は信頼できる HTTPS 経由で開いてください。
 
 [アクセス制御](gakunin/conf/access-control.xml) では、Hello World に限り、IdP で認証済みの全ユーザーが本人の認証情報と属性を確認できます。画面には SP 向けフィルターの適用前の属性が表示されます。テスト環境内で使用し、ほかの管理 URL と同様に外部公開は避けてください。
 
@@ -97,7 +112,7 @@ docker compose up -d --build --no-deps --wait idp
 | コンテナ間の接続先 | `ldap://openldap:3890` |
 | ホストへの公開 | なし。ユーザーとグループは LAM から管理 |
 
-OpenLDAP は IdP および LAM と共有する内部ネットワーク `ldap` だけに接続します。StartTLS は無効です。LDAP 通信ではユーザーや読み取り専用アカウントのパスワードと属性値が平文で流れるため、信頼できるテスト環境で使用してください。
+OpenLDAP は両モードとも IdP および LAM と共有するプロジェクトの `default` ネットワークだけに接続します。StartTLS は無効です。LDAP 通信ではユーザーや読み取り専用アカウントのパスワードと属性値が平文で流れるため、信頼できるテスト環境で使用してください。
 
 [イメージ同梱のスキーマ](https://opensource.osixia.net/projects/container-images/openldap/bootstrap/schemas/)から core、cosine、inetorgperson、rfc2307bis、eduperson を読み込みます。
 [osixia の既定値](https://opensource.osixia.net/projects/container-images/openldap/environment-variables/)に従い、標準ツリーの `ou=users`、`ou=groups`、`ou=services` と読み取り専用アカウント `cn=readonly` を作成します。memberOf と refint は既定の無効のままです。
@@ -106,7 +121,7 @@ LDAP のベース DN と IdP の `IDP_SCOPE` は独立しています。eduPerso
 
 ### LDAP Account Manager でのユーザー管理
 
-[http://127.0.0.1:8081/lam/](http://127.0.0.1:8081/lam/) を開き、ユーザ名 `admin` を選択します。これは OpenLDAP の `cn=admin,dc=test-idp,dc=monolithon,dc=net` です。管理画面はホストのループバックだけに公開します。ポートは `.env` の `LAM_HTTP_PORT` で変更できます。
+公開方法に応じて上記の LAM の URL を開き、ユーザ名 `admin` を選択します。これは OpenLDAP の `cn=admin,dc=test-idp,dc=monolithon,dc=net` です。
 
 ログイン時には `OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED` を生成したときに入力したパスワードを使います。
 
@@ -149,5 +164,5 @@ IdP 本体は起動時に永続ボリュームへインストールされるた�
 
 - **秘密情報と永続化**　初回起動時に署名鍵、暗号化鍵、sealer、永続 ID 用の salt を作成します。LDAP 接続情報は起動時に環境変数と Compose secret から生成します。既存の `idp-home` を使う場合、適用前にバックアップしてください。初回適用時には元の conf と secrets.properties を `/opt/shibboleth-idp/.before-gakunin/` に退避します。以後の変更はリポジトリ側で行い再ビルドしてください。`docker compose down -v` は鍵や salt も削除します。
 - **証明書と登録**　[テストフェデレーションの手順](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401875/IdPv5)に従い、実際の entityID、スコープ、エンドポイント、公開証明書を申請システムに登録します。既定の SAML 証明書は `/opt/shibboleth-idp/credentials/idp-signing.crt` と `idp-encryption.crt` です。秘密鍵は登録しません。
-- **HTTPS とネットワーク**　DNS、時刻同期、外部 HTTPS 終端と証明書チェーンはホスト側で用意します。HTTP はホストのループバックだけに公開します。信頼できるプロキシだけが接続できる構成で `IDP_BEHIND_PROXY=true` を指定します。プロキシでは外部からの転送ヘッダーを破棄し、実際の接続元と公開ホスト名を使って `Forwarded: for=192.0.2.1;proto=https;host="idp.example.org:443"` の形式で再設定してください。Jetty はこの設定で RFC 7239 の Forwarded だけを使用します。`/idp/status`、`/idp/profile/admin/` などの管理用 URL は公開しないでください。SAML 1 用の 8443 バックチャネルは構成していません。
+- **HTTPS とネットワーク**　DNS、時刻同期、外部 HTTPS 終端と証明書チェーンはホスト側で用意します。転送ヘッダーと公開範囲は「公開方法の切り替え」を参照してください。SAML 1 用の 8443 バックチャネルは構成していません。
 - **接続試験**　登録反映後、[学認の接続テスト](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401562)でログイン、同意画面、送信属性を確認します。障害時は `docker compose logs idp` とコンテナ内の `/opt/shibboleth-idp/logs/idp-process.log` を確認してください。

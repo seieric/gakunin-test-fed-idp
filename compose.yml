@@ -1,4 +1,46 @@
+# The publication templates must not start containers, even with --profile '*'.
+x-lam: &lam
+  image: ghcr.io/ldapaccountmanager/lam:9.8
+  profiles: [templates]
+  scale: 0
+
+x-idp: &idp
+  build: .
+  profiles: [templates]
+  scale: 0
+
 services:
+  publish-lam-local:
+    <<: *lam
+    ports:
+      - "127.0.0.1:${LAM_HTTP_PORT:-8081}:80"
+
+  publish-idp-local:
+    <<: *idp
+    ports:
+      - "127.0.0.1:${IDP_HTTP_PORT:-8080}:8080"
+    environment:
+      IDP_BEHIND_PROXY: false
+
+  publish-lam-proxy:
+    <<: *lam
+    networks: [proxy]
+    environment:
+      ACME_HOST: test-idp.monolithon.net
+      VIRTUAL_HOST: test-idp.monolithon.net
+      VIRTUAL_PATH: /lam/
+      VIRTUAL_PORT: "80"
+
+  publish-idp-proxy:
+    <<: *idp
+    networks: [proxy]
+    environment:
+      IDP_BEHIND_PROXY: true
+      ACME_HOST: test-idp.monolithon.net
+      VIRTUAL_HOST: test-idp.monolithon.net
+      VIRTUAL_PATH: /idp/
+      VIRTUAL_PORT: "8080"
+
   openldap:
     image: osixia/openldap:2.6.15
     restart: unless-stopped
@@ -13,7 +55,7 @@ services:
       OPENLDAP_BOOTSTRAP_DATA_TREE: "true"
       OPENLDAP_BOOTSTRAP_DATA_READONLY: "true"
       OPENLDAP_BOOTSTRAP_DATA_ADMIN: "true"
-    networks: [ldap]
+    networks: [default]
     volumes:
       - openldap-conf:/etc/openldap/slapd.d
       - openldap-data:/var/lib/openldap/openldap-data
@@ -32,14 +74,14 @@ services:
       start_interval: 3s
 
   lam:
-    image: ghcr.io/ldapaccountmanager/lam:9.8
+    extends: publish-lam-${PUBLISH_MODE:-local}
+    profiles: !override []
+    scale: 1
     restart: unless-stopped
     depends_on:
       openldap:
         condition: service_healthy
-    networks: [default, ldap]
-    ports:
-      - "127.0.0.1:${LAM_HTTP_PORT:-8081}:80"
+    networks: [default]
     environment:
       LAM_LANG: ja_JP
       LDAP_SERVER: ldap://openldap:3890
@@ -64,20 +106,19 @@ services:
         exec /usr/local/bin/start.sh
 
   idp:
-    build: .
-    networks: [default, ldap]
+    extends: publish-idp-${PUBLISH_MODE:-local}
+    profiles: !override []
+    scale: 1
+    networks: [default]
     environment:
       IDP_HOSTNAME: test-idp.monolithon.net
       IDP_SCOPE: test-idp.monolithon.net
-      IDP_BEHIND_PROXY: false
       IDP_LDAP_URL: ldap://openldap:3890
       IDP_LDAP_BASE_DN: ou=users,dc=test-idp,dc=monolithon,dc=net
       IDP_LDAP_BIND_DN: cn=readonly,dc=test-idp,dc=monolithon,dc=net
       IDP_LDAP_BIND_PASSWORD_FILE: /run/secrets/IDP_LDAP_BIND_PASSWORD
     secrets:
       - IDP_LDAP_BIND_PASSWORD
-    ports:
-      - "127.0.0.1:${IDP_HTTP_PORT:-8080}:8080"
     depends_on:
       openldap:
         condition: service_healthy
@@ -93,8 +134,9 @@ secrets:
     environment: LAM_PASSWORD
 
 networks:
-  ldap:
-    internal: true
+  default:
+  proxy:
+    external: true
 
 volumes:
   idp-home:
