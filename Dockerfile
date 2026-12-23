@@ -13,6 +13,7 @@ RUN mkdir /opt/nashorn && cd /opt/nashorn \
  && curl -fsSL --retry 3 "$url.asc" -o nashorn.tar.gz.asc \
  && echo '95b470fced1b187fd86c5b1746aebec9706133a3fde4b7b5472a11d51b1c6624  nashorn.tar.gz' | sha256sum -c - \
  && tar xOf nashorn.tar.gz --wildcards '*/bootstrap/keys.txt' > nashorn.keys
+RUN install -d -o jetty -g jetty -m 700 /run/gakunin
 USER jetty
 RUN java -jar "$JETTY_HOME/start.jar" --add-modules=ee10-deploy,ee10-jsp,ee10-jstl \
  && ln -s "$IDP_HOME/war/idp.war" webapps/idp.war

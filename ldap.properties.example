@@ -1,5 +1,0 @@
-# IdP only. Use the original password, not the OpenLDAP hash.
-idp.authn.LDAP.ldapURL = ldap://openldap:3890
-idp.authn.LDAP.baseDN = ou=users,dc=test-idp,dc=monolithon,dc=net
-idp.authn.LDAP.bindDN = cn=readonly,dc=test-idp,dc=monolithon,dc=net
-idp.authn.LDAP.bindDNCredential =

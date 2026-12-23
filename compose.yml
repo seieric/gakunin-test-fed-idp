@@ -70,6 +70,10 @@ services:
       IDP_HOSTNAME: test-idp.monolithon.net
       IDP_SCOPE: test-idp.monolithon.net
       IDP_BEHIND_PROXY: false
+      IDP_LDAP_URL: ldap://openldap:3890
+      IDP_LDAP_BASE_DN: ou=users,dc=test-idp,dc=monolithon,dc=net
+      IDP_LDAP_BIND_DN: cn=readonly,dc=test-idp,dc=monolithon,dc=net
+      IDP_LDAP_BIND_PASSWORD: ${IDP_LDAP_BIND_PASSWORD:?Set IDP_LDAP_BIND_PASSWORD in .env}
     ports:
       - "127.0.0.1:${IDP_HTTP_PORT:-8080}:8080"
     depends_on:
@@ -77,7 +81,8 @@ services:
         condition: service_healthy
     volumes:
       - idp-home:/opt/shibboleth-idp
-      - ./site/ldap.properties:/run/gakunin/ldap.properties:ro
+    tmpfs:
+      - /run/gakunin:uid=999,mode=0700
 
 secrets:
   LAM_PASSWORD:

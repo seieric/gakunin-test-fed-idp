@@ -12,12 +12,7 @@ if [ ! -d .before-gakunin ]; then
     mv "$backup" .before-gakunin
 fi
 
-ldap_config=/run/gakunin/ldap.properties
-if ! grep -Eq '^idp\.authn\.LDAP\.bindDNCredential[[:space:]]*=[[:space:]]*[^[:space:]]' "$ldap_config"; then
-    echo "Set idp.authn.LDAP.bindDNCredential in site/ldap.properties" >&2
-    exit 1
-fi
-ln -sf "$ldap_config" credentials/gakunin.properties
+ln -sf /run/gakunin/ldap.properties credentials/gakunin.properties
 cp -R "$src/conf/." conf/
 
 # Preserve the generated sealer passwords and any previously configured salt.

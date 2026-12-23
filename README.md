@@ -7,7 +7,7 @@
 
 ## 初回起動前の設定
 
-OpenLDAP はイメージ標準の起動処理を使用します。初期パスワードのハッシュは `.env` に、IdP が検索に使う接続情報は `site/ldap.properties` に設定します。どちらも Git と Docker のビルド対象から除外しています。
+OpenLDAP はイメージ標準の起動処理を使用します。初期パスワードのハッシュと IdP の LDAP 接続情報は `.env` に設定します。`.env` は Git と Docker のビルド対象から除外しています。
 
 [.env.example](.env.example) をコピーし、環境変数を設定します。既に `.env` がある場合は不足している項目だけを追加してください。
 
@@ -22,6 +22,7 @@ chmod 600 .env
 | `OPENLDAP_BOOTSTRAP_DATA_ROOT_PASSWORD_HASHED` | LDAP 管理者（LAM ログイン）用のハッシュ |
 | `OPENLDAP_BOOTSTRAP_DATA_ADMIN_PASSWORD_HASHED` | ユーザーとグループを管理する追加管理者のハッシュ |
 | `OPENLDAP_BOOTSTRAP_DATA_READONLY_PASSWORD_HASHED` | IdP 検索用アカウント `cn=readonly` のハッシュ |
+| `IDP_LDAP_BIND_PASSWORD` | IdP の LDAP 検索用パスワード（平文、1 行） |
 | `LAM_PASSWORD` | LAM 構成設定用のパスワード（平文、1 行） |
 
 初回構築時に[追加の管理者](https://opensource.osixia.net/projects/container-images/openldap/bootstrap/access-control/) `cn=admin,ou=services,dc=test-idp,dc=monolithon,dc=net` を作成します。LAM のログイン先は引き続き `DATA_ROOT` です。
@@ -41,14 +42,18 @@ docker run --rm -it --network none --entrypoint slappasswd \
 
 ### IdP の LDAP 接続情報
 
-[ldap.properties.example](ldap.properties.example) をコピーし、`idp.authn.LDAP.bindDNCredential` に `OPENLDAP_BOOTSTRAP_DATA_READONLY_PASSWORD_HASHED` を生成するときに入力した**元のパスワード**を記入します。Java properties 形式なのでバックスラッシュは二重にします。
+Compose は次の4項目を IdP に渡します。同梱の OpenLDAP の既定構成を使う場合、パスワードだけ設定すれば動作します。
 
-```sh
-mkdir -p site
-test -e site/ldap.properties || install -m 600 ldap.properties.example site/ldap.properties
-```
+| 環境変数 | Compose の既定値 | IdP の設定項目 |
+|---|---|---|
+| `IDP_LDAP_URL` | `ldap://openldap:3890` | `idp.authn.LDAP.ldapURL` |
+| `IDP_LDAP_BASE_DN` | `ou=users,dc=test-idp,dc=monolithon,dc=net` | `idp.authn.LDAP.baseDN` |
+| `IDP_LDAP_BIND_DN` | `cn=readonly,dc=test-idp,dc=monolithon,dc=net` | `idp.authn.LDAP.bindDN` |
+| `IDP_LDAP_BIND_PASSWORD` | 必須 | `idp.authn.LDAP.bindDNCredential` |
 
-編集後、コンテナの Jetty（UID 999）が読めるようにしてください。Linux で ACL を使用する例は `setfacl -m u:999:r site/ldap.properties` です。このファイルは IdP にだけ読み取り専用でマウントされます。後で変更した場合は `docker compose up -d --force-recreate idp` で再読み込みします。
+`IDP_LDAP_BIND_PASSWORD` には、既定の `cn=readonly` を使う場合、`OPENLDAP_BOOTSTRAP_DATA_READONLY_PASSWORD_HASHED` を作成したときの**元のパスワード**を設定します。4項目はすべて1行で指定します。Java properties 用のバックスラッシュのエスケープは起動処理が行います。
+
+起動のたびに `/run/gakunin/ldap.properties` を tmpfs に作成し、`credentials/gakunin.properties` から参照します。Docker のコンテナ設定を閲覧できる人は環境変数のパスワードも確認できるため、アクセスを制限してください。`.env` の変更は `docker compose up -d --no-deps --force-recreate idp` で反映します。
 
 ## 起動方法
 
@@ -113,8 +118,8 @@ LDAP のベース DN と IdP の `IDP_SCOPE` は独立しています。eduPerso
 
 ### パスワードの変更と永続化
 
-- [osixia の初期設定](https://opensource.osixia.net/projects/container-images/openldap/bootstrap/)は LDAP の設定とデータが空の初回だけ適用されます。**既存の LDAP パスワードは `.env` を変更して再起動しても変わりません。** 変更には LDAP 管理操作が必要です。初回起動後に `DATA_ADMIN` のハッシュを指定しても、管理者は追加されません。検索用パスワードの変更時には `site/ldap.properties` と `.env` のハッシュも更新してください。
-- 旧構成から移行する場合は、既存の `cn=readonly` のパスワードを `site/ldap.properties` に移してください。`cn=Reader` と `ou=accounts` を使っていた環境では、このファイルのバインド DN と検索ベースも既存の値に合わせます。
+- [osixia の初期設定](https://opensource.osixia.net/projects/container-images/openldap/bootstrap/)は LDAP の設定とデータが空の初回だけ適用されます。**既存の LDAP パスワードは `.env` を変更して再起動しても変わりません。** 変更には LDAP 管理操作が必要です。初回起動後に `DATA_ADMIN` のハッシュを指定しても、管理者は追加されません。検索用パスワードを変更したら `.env` の `IDP_LDAP_BIND_PASSWORD` と初期化用のハッシュも更新してください。
+- 旧構成から移行する場合は、以前の LDAP 接続情報を上の表に従って `.env` に移し、`docker compose up -d --build --wait idp` でイメージを更新してください。以前のファイルは参照されません。
 - `LAM_PASSWORD` の変更は `docker compose up -d --no-deps --force-recreate lam` で反映します。
 - 以前の TLS 設定が残るボリュームを移行した場合は `docker compose up -d --build --force-recreate --wait` で接続先と待受ポートを更新してください。既存の `cn=config` には TLS 設定が残り、サーバーが StartTLS を提供し続ける場合があります。IdP は StartTLS を要求しません。サーバー側でも無効にするには、設定をバックアップした上で旧構成の `olcTLSCertificateFile`、`olcTLSCertificateKeyFile`、`olcTLSCACertificateFile`、`olcTLSVerifyClient`、`olcTLSProtocolMin` を `cn=config` から削除し、OpenLDAP を再起動してください。設定が残った状態で証明書ファイルだけを削除すると起動に失敗することがあります。
 - `openldap-conf`、`openldap-data`、`openldap-backups`、`lam-config` は名前付きボリュームです。特に設定・データ・秘密情報は一緒に保護、バックアップ、復元してください。`docker compose down -v` はこれらと IdP の鍵を削除します。
@@ -142,7 +147,7 @@ IdP 本体は起動時に永続ボリュームへインストールされるた�
 
 ## ビルド外の作業
 
-- **秘密情報と永続化**　初回起動時に署名鍵、暗号化鍵、sealer、永続 ID 用の salt を作成します。LDAP パスワードはマウント先から参照します。既存の `idp-home` を使う場合、適用前にバックアップしてください。初回適用時には元の conf と secrets.properties を `/opt/shibboleth-idp/.before-gakunin/` に退避します。以後の変更はリポジトリ側で行い再ビルドしてください。`docker compose down -v` は鍵や salt も削除します。
+- **秘密情報と永続化**　初回起動時に署名鍵、暗号化鍵、sealer、永続 ID 用の salt を作成します。LDAP 接続情報は起動時に環境変数から生成します。既存の `idp-home` を使う場合、適用前にバックアップしてください。初回適用時には元の conf と secrets.properties を `/opt/shibboleth-idp/.before-gakunin/` に退避します。以後の変更はリポジトリ側で行い再ビルドしてください。`docker compose down -v` は鍵や salt も削除します。
 - **証明書と登録**　[テストフェデレーションの手順](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401875/IdPv5)に従い、実際の entityID、スコープ、エンドポイント、公開証明書を申請システムに登録します。既定の SAML 証明書は `/opt/shibboleth-idp/credentials/idp-signing.crt` と `idp-encryption.crt` です。秘密鍵は登録しません。
 - **HTTPS とネットワーク**　DNS、時刻同期、外部 HTTPS 終端と証明書チェーンはホスト側で用意します。HTTP はホストのループバックだけに公開します。信頼できるプロキシだけが接続できる構成で `IDP_BEHIND_PROXY=true` を指定します。プロキシでは外部からの転送ヘッダーを破棄し、実際の接続元と公開ホスト名を使って `Forwarded: for=192.0.2.1;proto=https;host="idp.example.org:443"` の形式で再設定してください。Jetty はこの設定で RFC 7239 の Forwarded だけを使用します。`/idp/status`、`/idp/profile/admin/` などの管理用 URL は公開しないでください。SAML 1 用の 8443 バックチャネルは構成していません。
 - **接続試験**　登録反映後、[学認の接続テスト](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401562)でログイン、同意画面、送信属性を確認します。障害時は `docker compose logs idp` とコンテナ内の `/opt/shibboleth-idp/logs/idp-process.log` を確認してください。
