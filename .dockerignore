@@ -4,6 +4,7 @@
 !gakunin/conf/*.properties
 !gakunin/conf/attributes/custom/*.properties
 !gakunin/idp.properties
+!gakunin/logback-bootstrap.xml
 !gakunin/branding/messages.properties
 !gakunin/branding/logo.svg
 !gakunin/branding/logo.png

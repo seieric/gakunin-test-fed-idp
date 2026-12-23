@@ -56,4 +56,6 @@ set --
 if [ "${IDP_BEHIND_PROXY:-false}" = true ]; then
     set -- --module=forwarded jetty.httpConfig.forwardedOnly=true
 fi
-exec java -Didp.home="$IDP_HOME" -jar "$JETTY_HOME/start.jar" "$@"
+exec java -Didp.home="$IDP_HOME" \
+    -Dlogback.configurationFile=/opt/gakunin/logback-bootstrap.xml \
+    -jar "$JETTY_HOME/start.jar" "$@"
