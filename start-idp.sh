@@ -54,7 +54,12 @@ fi
 sh /opt/gakunin/configure.sh
 set --
 if [ "${IDP_BEHIND_PROXY:-false}" = true ]; then
-    set -- --module=forwarded jetty.httpConfig.forwardedOnly=true
+    # nginx-proxy preserves Host. Reset Jetty's forwarded headers, then
+    # enable only the original scheme, leaving the client IP and host alone.
+    set -- --module=forwarded \
+        jetty.httpConfig.forwardedOnly=true \
+        jetty.httpConfig.forwardedHeader= \
+        jetty.httpConfig.forwardedProtoHeader=X-Forwarded-Proto
 fi
 exec java -Didp.home="$IDP_HOME" \
     -Dlogback.configurationFile=/opt/gakunin/logback-bootstrap.xml \

@@ -66,7 +66,11 @@ Compose は `.env` の `IDP_LDAP_BIND_PASSWORD` を IdP 専用の secret とし�
 
 `local` では外部ネットワークは不要です。`proxy` では、事前にリバースプロキシが参加する外部 Docker ネットワーク `proxy` を用意してください。IdP と LAM に `VIRTUAL_HOST`、`VIRTUAL_PATH`、`VIRTUAL_PORT`、`ACME_HOST` が設定されます。プロキシ本体はこの Compose に含まれません。
 
-**プロキシ側の設定**　パスの接頭辞を維持し、LAM の `/lam/` は管理者の接続元だけに制限してください。IdP の `/idp/status` と `/idp/profile/admin/` も外部に公開しないでください。`proxy` では `IDP_BEHIND_PROXY=true` になり、Jetty は RFC 7239 の `Forwarded` を使用します。信頼できるプロキシで外部からの転送ヘッダーを破棄し、実際の接続元と公開ホスト名を使って `Forwarded: for=192.0.2.1;proto=https;host="test-idp.monolithon.net:443"` の形式で再設定してください。`X-Forwarded-*` だけでは反映されません。
+**プロキシ側の設定**　パスの接頭辞を維持し、LAM の `/lam/` は管理者の接続元だけに制限してください。IdP の `/idp/status` と `/idp/profile/admin/` も外部に公開しないでください。
+
+`proxy` では `IDP_BEHIND_PROXY=true` になり、Jetty は転送ヘッダーのうち `X-Forwarded-Proto` だけを読みます。プロキシは公開ホスト名を `Host` に保持し、HTTPS のリクエストには `X-Forwarded-Proto: https` を設定してください。従来の `Forwarded` だけを送る構成では、このヘッダーを追加してください。接続元 IP はプロキシのアドレスとして記録されます。
+
+IdP の HTTP ポートには信頼できるコンテナだけが接続できるようにします。外部から直接 HTTPS を受ける nginx-proxy では、**nginx-proxy 側**に [`TRUST_DOWNSTREAM_PROXY=false`](https://github.com/nginx-proxy/nginx-proxy/blob/main/docs/README.md#trusting-downstream-proxy-headers) を設定し、クライアントからの転送ヘッダーを上書きしてください。さらに前段で TLS を終端する場合は、信頼できる前段プロキシが元のプロトコルを設定するようにします。
 
 切り替えるときは `.env` を変更して下記の起動コマンドを再実行します。`docker compose down` は不要です。サービス名と既存のボリュームは共通です。`templates` プロファイルは設定の継承用なので、起動時に `--profile` を指定する必要はありません。
 
@@ -165,4 +169,4 @@ IdP 本体は起動時に永続ボリュームへインストールされるた�
 - **秘密情報と永続化**　初回起動時に署名鍵、暗号化鍵、sealer、永続 ID 用の salt を作成します。LDAP 接続情報は起動時に環境変数と Compose secret から生成します。既存の `idp-home` を使う場合、適用前にバックアップしてください。初回適用時には元の conf と secrets.properties を `/opt/shibboleth-idp/.before-gakunin/` に退避します。以後の変更はリポジトリ側で行い再ビルドしてください。`docker compose down -v` は鍵や salt も削除します。
 - **証明書と登録**　[テストフェデレーションの手順](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401875/IdPv5)に従い、実際の entityID、スコープ、エンドポイント、公開証明書を申請システムに登録します。既定の SAML 証明書は `/opt/shibboleth-idp/credentials/idp-signing.crt` と `idp-encryption.crt` です。秘密鍵は登録しません。
 - **HTTPS とネットワーク**　DNS、時刻同期、外部 HTTPS 終端と証明書チェーンはホスト側で用意します。転送ヘッダーと公開範囲は「公開方法の切り替え」を参照してください。SAML 1 用の 8443 バックチャネルは構成していません。
-- **接続試験**　登録反映後、[学認の接続テスト](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401562)でログイン、同意画面、送信属性を確認します。障害時は `docker compose logs idp` とコンテナ内の `/opt/shibboleth-idp/logs/idp-process.log` を確認してください。
+- **接続試験**　登録反映後、[学認の接続テスト](https://nii-auth.atlassian.net/wiki/spaces/GakuNinShibInstall/pages/44401562)でログイン、同意画面、送信属性を確認します。警告とエラーは `docker compose logs --tail 100 idp`、詳細は `docker compose exec -T idp tail -n 100 /opt/shibboleth-idp/logs/idp-process.log` で確認できます。`ReceivedEndpointSecurityHandler` で送信先が HTTPS、受信先が HTTP になる場合は、公開モードとプロキシの `X-Forwarded-Proto` を確認し、テスト SP からログインをやり直します。

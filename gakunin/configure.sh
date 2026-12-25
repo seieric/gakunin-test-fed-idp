@@ -15,6 +15,13 @@ fi
 ln -sf /run/gakunin/ldap.properties credentials/gakunin.properties
 cp -R "$src/conf/." conf/
 
+# Retain the IdP file appenders and send WARN/ERROR to Docker as well.
+if ! grep -q 'ref="GAKUNIN_CONSOLE"' conf/logback.xml; then
+    sed -i '/^[[:space:]]*<root level=/i\    <include file="${idp.home}/conf/logback-console.xml" />
+            /^[[:space:]]*<root level=/a\        <appender-ref ref="GAKUNIN_CONSOLE" />
+    ' conf/logback.xml
+fi
+
 # Preserve the generated sealer passwords and any previously configured salt.
 secrets=credentials/secrets.properties
 sed -E '/^idp\.(authn|attribute\.resolver)\.LDAP\.bindDNCredential[[:space:]]*=/d' "$secrets" > "$secrets.tmp"
