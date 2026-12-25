@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Welcome to monolithon Shibboleth IdP!</title>
+    <style>
+      body {
+        max-width: 50rem;
+        margin: 0 auto;
+        padding: 0 1rem;
+        overflow-wrap: anywhere;
+      }
+
+      h1 {
+        font-size: clamp(1.5rem, 5vw, 2rem);
+        border-bottom: 2px solid #155e75;
+        padding-bottom: 0.3em;
+      }
+
+      h2 {
+        font-size: 1.25rem;
+        border-left: 4px solid #155e75;
+        padding-left: 0.5em;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1 lang="en">Welcome to monolithon Shibboleth IdP!</h1>
+
+      <p>
+        monolithon Shibboleth IdPは、<a href="https://www.nii.ac.jp/"
+          >国立情報学研究所</a
+        >が運用する<a href="https://www.gakunin.jp/">学術認証フェデレーション</a
+        >の試験環境である<a href="https://www.gakunin.jp/join/test/rule"
+          >学認テストフェデレーション</a
+        >に参加しているIdPです。
+      </p>
+
+      <h2>概要</h2>
+
+      <p>
+        本IdPは管理人がSAMLおよび学術認証への理解を深めるために、2024年初頭に作成してみたものが始まりです。サーバー移行などでしばらく停止していたものを、2026年12月にすべて<a
+          href="https://docs.docker.com/compose/"
+          >Docker Compose</a
+        >を使って構築するという試みで再び立てています。
+      </p>
+
+      <p>
+        <a href="https://shibboleth.atlassian.net/wiki/spaces/IDP5/overview"
+          >Shibboleth v5</a
+        >のコンテナのみを独自に定義し、LDAPやLDAPの管理画面は、<a
+          href="https://opensource.osixia.net/projects/container-images/openldap/"
+          >osixia/openldap</a
+        >や<a href="https://github.com/LDAPAccountManager/docker"
+          >ldapaccountmanager/lam</a
+        >で構築しています。
+      </p>
+
+      <p>
+        ソースコードは公開しているのでご自由にご覧ください。<a
+          href="https://github.com/seieric/gakunin-test-fed-idp"
+          >seieric/gakunin-test-fed-idp</a
+        >
+      </p>
+
+      <h2>実験方法</h2>
+
+      <p>
+        <a href="https://www.gakunin.jp/join/test/rule"
+          >学術認証テストフェデレーション</a
+        >内のテストSPで下記のアカウントを利用してログインすることができます。
+      </p>
+
+      <p>準備中</p>
+
+      <h2>その他</h2>
+
+      <p>
+        本IdPのデータベース（LDAP）や設定項目は、すべてテストフェデレーション向けの内容としており、実在する個人情報は含まれません。上記のアカウント情報もすべてダミーですし、データベース内にはダミーの情報しか存在しません。
+      </p>
+    </main>
+  </body>
+</html>

@@ -38,7 +38,7 @@ services:
       IDP_BEHIND_PROXY: true
       ACME_HOST: test-idp.monolithon.net
       VIRTUAL_HOST: test-idp.monolithon.net
-      VIRTUAL_PATH: /idp/
+      VIRTUAL_PATH: /
       VIRTUAL_PORT: "8080"
 
   openldap:
@@ -124,6 +124,7 @@ services:
         condition: service_healthy
     volumes:
       - idp-home:/opt/shibboleth-idp
+      - ./html:/var/lib/jetty/webapps/ROOT:ro
     tmpfs:
       - /run/gakunin:uid=999,mode=0700
 

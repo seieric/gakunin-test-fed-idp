@@ -59,10 +59,10 @@ Compose は `.env` の `IDP_LDAP_BIND_PASSWORD` を IdP 専用の secret とし�
 
 `compose.yml` は1つです。`.env` の `PUBLISH_MODE` で IdP と LAM の公開方法をまとめて選択します。未指定時は `local` です。[Compose の `!override`](https://docs.docker.com/reference/compose-file/merge/#replace-value) に対応した Docker Compose を使ってください（v5.7.0 で確認）。
 
-| `PUBLISH_MODE` | IdP | LAM | ホストのポート割り当て |
+| `PUBLISH_MODE` | Jetty（案内ページと IdP） | LAM | ホストのポート割り当て |
 |---|---|---|---|
-| `local` | `http://127.0.0.1:8080/idp/` | `http://127.0.0.1:8081/lam/` | ループバックのみ。ポートは `IDP_HTTP_PORT` と `LAM_HTTP_PORT` で変更可能 |
-| `proxy` | `https://test-idp.monolithon.net/idp/` → `idp:8080` | `https://test-idp.monolithon.net/lam/` → `lam:80` | なし |
+| `local` | `http://127.0.0.1:8080/` | `http://127.0.0.1:8081/lam/` | ループバックのみ。ポートは `IDP_HTTP_PORT` と `LAM_HTTP_PORT` で変更可能 |
+| `proxy` | `https://test-idp.monolithon.net/` → `idp:8080` | `https://test-idp.monolithon.net/lam/` → `lam:80` | なし |
 
 `local` では外部ネットワークは不要です。`proxy` では、事前にリバースプロキシが参加する外部 Docker ネットワーク `proxy` を用意してください。IdP と LAM に `VIRTUAL_HOST`、`VIRTUAL_PATH`、`VIRTUAL_PORT`、`ACME_HOST` が設定されます。プロキシ本体はこの Compose に含まれません。
 
@@ -73,6 +73,14 @@ Compose は `.env` の `IDP_LDAP_BIND_PASSWORD` を IdP 専用の secret とし�
 IdP の HTTP ポートには信頼できるコンテナだけが接続できるようにします。外部から直接 HTTPS を受ける nginx-proxy では、**nginx-proxy 側**に [`TRUST_DOWNSTREAM_PROXY=false`](https://github.com/nginx-proxy/nginx-proxy/blob/main/docs/README.md#trusting-downstream-proxy-headers) を設定し、クライアントからの転送ヘッダーを上書きしてください。さらに前段で TLS を終端する場合は、信頼できる前段プロキシが元のプロトコルを設定するようにします。
 
 切り替えるときは `.env` を変更して下記の起動コマンドを再実行します。`docker compose down` は不要です。サービス名と既存のボリュームは共通です。`templates` プロファイルは設定の継承用なので、起動時に `--profile` を指定する必要はありません。
+
+### トップページの編集
+
+Jetty は [html/](html/) を `/var/lib/jetty/webapps/ROOT` に読み取り専用でマウントし、`/` で [index.html](html/index.html) を配信します。Shibboleth の URL は従来どおり `/idp/` 配下です。`proxy` では nginx-proxy が `/lam/` を優先して LAM に転送し、それ以外は Jetty に渡します。
+
+初回は `docker compose up -d --no-deps --wait idp` で起動済みの構成にマウントとルーティングの変更を反映します。既存の nginx-proxy で `/idp/` 専用のアクセス制限を使っている場合は、`VIRTUAL_PATH` の変更に合わせて `/` 側でも制限が効くように移してください。
+
+以後は [html/index.html](html/index.html) 内の本文や `<style>` を編集し、ブラウザーを再読み込みしてください。イメージの再ビルドは不要です。このディレクトリには公開用ファイルだけを配置してください。
 
 ## 起動方法
 
