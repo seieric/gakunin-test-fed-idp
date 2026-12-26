@@ -109,6 +109,7 @@ services:
     extends: publish-idp-${PUBLISH_MODE:-local}
     profiles: !override []
     scale: 1
+    restart: unless-stopped
     networks: [default]
     environment:
       IDP_HOSTNAME: test-idp.monolithon.net
